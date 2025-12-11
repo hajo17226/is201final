@@ -1,0 +1,157 @@
+nav{
+    background-color: lightpink;
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      padding: 1.5rem 0;  
+      margin: 1rem;
+}
+html, body {
+    margin: 0;
+    padding: 0;
+    min-height: 100%; /* ensures body fills screen */
+}
+
+body {
+    background-image: url('assets/img/ski.jpg');
+    background-size: cover;        /* fills body completely */
+    background-repeat: no-repeat;  /* prevents tiling */
+    background-position: center top; /* aligns image nicely */
+}
+
+.site-heading-upper{
+    display: block;
+    width: 100%;
+    text-align: center;
+    color: white;
+    font-weight: bolder;
+    font-size: 60px;
+font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+}
+nav ul {
+    list-style: none;         /* removes bullets */
+    padding: 0;
+    margin: 0;
+    display: flex;            /* makes items go side-by-side */
+    justify-content: center;  /* centers them */
+    gap: 2rem;                /* spacing between items */
+}
+nav ul li a {
+    text-decoration: none;     /* removes underline */
+    color: whitesmoke;
+    font-size: 1.2rem;
+    font-weight: bold;
+    font-family: 'Segoe UI', sans-serif;
+}
+nav ul li a:hover {
+    color: lightcoral ;            
+}
+.first-p {
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    color: white;
+    position: relative;
+    top: 90px;
+    margin: 6rem;
+    width: 30%;
+    padding: 1.5rem;
+    font-size: medium;
+    background-color:cornflowerblue;
+}
+.first-image{
+    display: block;
+    position: relative;
+    top: -300px;
+    margin-left: auto;
+    margin-right: 18rem;
+    width: 35%;
+}
+.resort-list {
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    color: white;
+    position: relative;
+    top: -980px;
+    margin: 52rem;
+    width: 30%;
+    padding: 1.5rem;
+    font-size: medium;
+    background-color:cornflowerblue;
+}
+.second-image{
+    display: block;
+    position: relative;
+    top: -2350px;
+    margin-left: auto;
+    margin-right: 40rem;
+    width: 50%;
+}
+a[href="#top"]{
+    text-decoration: none;
+    color: white;
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    background-color: lightpink;
+    padding: 0.7rem 1.5rem;
+    font-weight: bold;
+    border-radius: 4px;
+}
+.back-to-top {
+    position: relative; 
+    width: 100%;           
+    text-align: center;    
+    margin: 3rem 0; 
+    bottom: 6rem;        
+}
+.youtube-vid {
+    display: block;
+    position: relative;
+    top: -2150px;
+    margin-left: auto;
+    margin-right: 5rem;
+    width: 50%;
+}
+.second-p{
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    color: white;
+    position: relative;
+    top: -2470px;
+    margin: 6rem;
+    width: 30%;
+    padding: 1.5rem;
+    font-size: medium;
+    background-color:cornflowerblue;
+}
+.tableau{
+    display: block;
+    position: relative;
+    top: -2300px;
+    margin-left: auto;
+    margin-right: 28rem;
+    width: 50%;
+}
+.image-row {
+    display: flex;
+    justify-content: center;
+    flex-wrap: wrap;    
+    gap: 2rem;
+}
+
+.row-image {
+    width: 30%;          
+    max-width: 100%;
+    max-height:fit-content;
+}
+a[href="#pics"] {
+    position: fixed;          /* stays visible while scrolling */
+    bottom: 2rem;             /* distance from bottom */
+    left: 50%;                /* start at 50% of viewport width */
+    transform: translateX(-50%); /* shift left by half its width to center */
+    text-decoration: none;
+    color: white;
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    background-color: lightpink;
+    padding: 0.7rem 1.5rem;
+    font-weight: bold;
+    border-radius: 4px;
+    text-align: center;
+    z-index: 9999;            /* ensure it floats above content */
+}
+
+
+

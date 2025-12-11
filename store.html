@@ -1,0 +1,662 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Galaxy Rocket Dodge</title>
+    <!-- Tailwind CSS for modern styling -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* Custom CSS to override/supplement Tailwind and handle game layout */
+        body {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+            background-color: #000; /* Black background for the galaxy */
+            font-family: 'Inter', sans-serif;
+            color: white;
+            padding: 10px;
+        }
+
+        #game-container {
+            position: relative;
+            width: 800px;
+            height: 600px;
+            border: 4px solid #4a0e71; /* Deep space border */
+            box-shadow: 0 0 40px rgba(74, 14, 113, 0.7);
+            overflow: hidden; /* Keep game elements inside the boundary */
+            border-radius: 10px;
+        }
+
+        #gameCanvas {
+            display: block;
+            background-color: #000;
+        }
+
+        #game-ui {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            padding: 10px;
+            display: flex;
+            justify-content: space-between;
+            box-sizing: border-box;
+            pointer-events: none; /* Allows clicks to pass through to the canvas if needed */
+            font-weight: bold;
+            text-shadow: 0 0 5px #ff00ff;
+        }
+
+        /* --- Overlay Styles (Start/End Screen) --- */
+        #overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.95); /* Nearly solid black */
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            text-align: center;
+            z-index: 10; /* Ensures it sits on top of the canvas */
+            opacity: 0;
+            visibility: hidden;
+            transition: opacity 0.5s;
+        }
+
+        #overlay.visible {
+            opacity: 1;
+            visibility: visible;
+        }
+
+        #overlay-content {
+            padding: 40px;
+            background: linear-gradient(135deg, #1a1a2e, #0f0a1c); /* Dark gradient for space feel */
+            border-radius: 15px;
+            box-shadow: 0 0 50px rgba(0, 255, 255, 0.5); /* Neon cyan glow */
+            border: 2px solid #00ffff;
+            max-width: 90%;
+            color: #e0f7fa;
+        }
+
+        #startButton, #nextLevelButton {
+            padding: 12px 25px;
+            font-size: 1.3em;
+            cursor: pointer;
+            background-color: #00ff88; /* Bright green button */
+            color: #000;
+            border: none;
+            border-radius: 8px;
+            margin-top: 25px;
+            font-weight: bold;
+            transition: all 0.2s ease;
+            box-shadow: 0 5px #00a055;
+            position: relative;
+            top: 0;
+        }
+
+        #startButton:hover, #nextLevelButton:hover {
+            background-color: #33ff99;
+        }
+        #startButton:active, #nextLevelButton:active {
+            top: 3px;
+            box-shadow: 0 2px #00a055;
+        }
+    </style>
+</head>
+<body>
+    <nav class="navbar navbar-expand-lg navbar-dark py-lg-4" id="mainNav">
+        <div class="container">
+            <a class="navbar-brand text-uppercase fw-bold d-lg-none" href="index.html">BACK TO HOME</a>
+            <button class="navbar-toggler" type="button" data-bs-toggle="collapse"
+                data-bs-target="#navbarSupportedContent" aria-controls="navbarSupportedContent" aria-expanded="false"
+                aria-label="Toggle navigation"><span class="navbar-toggler-icon"></span></button>
+            <div class="collapse navbar-collapse" id="navbarSupportedContent">
+                <ul class="navbar-nav mx-auto">
+                    <li class="nav-item px-lg-4"><a class="nav-link text-uppercase" href="index.html">Home</a></li>
+                    <li class="nav-item px-lg-4"><a class="nav-link text-uppercase" href="about.html">Resume</a></li>
+                    <li class="nav-item px-lg-4"><a class="nav-link text-uppercase" href="skiing.html">Skiing</a></li>
+                    <li class="nav-item px-lg-4"><a class="nav-link text-uppercase" href="store.html">Game</a></li>
+                </ul>
+            </div>
+        </div>
+    </nav>
+    <div id="game-container">
+        <!-- The canvas is where all the game drawing happens -->
+        <canvas id="gameCanvas" width="800" height="600"></canvas>
+        
+        <!-- UI Elements that sit on top of the canvas -->
+        <div id="game-ui">
+            <!-- TIMER & LEVEL (TOP LEFT) -->
+            <div class="flex items-center">
+                <div id="timerDisplay" class="text-2xl ml-4 mr-6">Time: 30</div>
+                <div id="levelDisplay" class="text-2xl">Level: 1</div>
+            </div>
+            <!-- SCORE (TOP RIGHT) -->
+            <h1 id="scoreDisplay" class="text-2xl mr-4">Score: 0</h1> 
+        </div>
+
+        <!-- The Start/End/Score screen overlay -->
+        <div id="overlay" class="visible">
+            <div id="overlay-content">
+                <h2 class="text-4xl font-extrabold mb-4 text-[#00ffff]">Galaxy Rocket Dodge</h2>
+                <p class="mb-2 text-lg">Use the <span class="text-yellow-400">**left and right arrow keys**</span> to navigate!</p>
+                <p class="text-lg">Dodge <span class="text-red-500">meteors</span> (lose 10 pts) and collect <span class="text-yellow-400">stars</span> (gain 10 pts).</p>
+                <button id="startButton">Start Mission</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- Game Setup ---
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        const scoreDisplay = document.getElementById('scoreDisplay');
+        const timerDisplay = document.getElementById('timerDisplay');
+        const levelDisplay = document.getElementById('levelDisplay');
+        const overlay = document.getElementById('overlay');
+        const overlayContent = document.getElementById('overlay-content');
+        const startButton = document.getElementById('startButton');
+
+        // --- Level & Time Configuration ---
+        const GAME_DURATION = 30; // seconds per level
+        const MAX_LEVELS = 3;
+        let currentLevel = 1;
+        
+        let score = 0;
+        let timeLeft = GAME_DURATION;
+        let gameLoopInterval;
+        let gameTimerInterval;
+        let spawnIntervalId;
+        let isGameRunning = false;
+
+        // --- Player (Rocket) Configuration ---
+        const rocket = {
+            x: canvas.width / 2 - 20,
+            y: canvas.height - 80,
+            width: 40,
+            height: 60,
+            speed: 5,
+            dx: 0
+        };
+
+        // --- Game Object Arrays ---
+        const hazards = []; // Flying objects (e.g., asteroids, space junk)
+        const collectibles = []; // Flying stars
+        const galaxy = []; // Stars and planets for the background
+        const confettiParticles = []; // Array to hold confetti particles (for collectibles)
+        const explosionParticles = []; // Array to hold explosion particles (for hazards)
+        
+        const CONFETTI_COLORS = ['#FFD700', '#FF8C00', '#FFFFE0', '#FF4500']; // Yellow, Orange, Cream, Red-Orange
+        const EXPLOSION_COLORS = ['#FF4500', '#FF8C00', '#808080', '#303030']; // Red-Orange, Dark Orange, Gray, Dark Gray/Smoke
+
+        // --- Drawing Functions ---
+
+        function drawRocket() {
+            ctx.save();
+            // Center the drawing translation to simplify coordinates
+            ctx.translate(rocket.x + rocket.width / 2, rocket.y + rocket.height / 2);
+            
+            // 1. Fire (Red/Orange/Yellow) - Engine plume effect
+            ctx.fillStyle = `rgb(${255 - Math.random() * 50}, ${100 + Math.random() * 100}, 0)`;
+            ctx.beginPath();
+            const flameHeight = 10 + Math.random() * 15;
+            ctx.moveTo(rocket.width / -2, rocket.height / 2);
+            ctx.lineTo(0, rocket.height / 2 + flameHeight); // Flame tip
+            ctx.lineTo(rocket.width / 2, rocket.height / 2);
+            ctx.fill();
+
+            // 2. Rocket Body (Red)
+            ctx.fillStyle = 'red';
+            ctx.fillRect(rocket.width / -2, rocket.height / -2, rocket.width, rocket.height);
+
+            // 3. Nose Cone (Tip)
+            ctx.fillStyle = 'darkred';
+            ctx.beginPath();
+            ctx.moveTo(0, rocket.height / -2 - 10); // Tip point
+            ctx.lineTo(rocket.width / 2, rocket.height / -2);
+            ctx.lineTo(rocket.width / -2, rocket.height / -2);
+            ctx.closePath();
+            ctx.fill();
+
+            // 4. Cockpit/Window (White/Blue)
+            ctx.fillStyle = '#ADD8E6'; // Light blue
+            ctx.beginPath();
+            ctx.arc(0, rocket.height / -4, rocket.width / 4, 0, Math.PI * 2);
+            ctx.fill();
+            
+            ctx.restore();
+        }
+
+        function drawCollectible(item) {
+            // Draw a yellow star
+            ctx.fillStyle = 'yellow';
+            ctx.beginPath();
+            // Simplified star drawing
+            for (let i = 0; i < 5; i++) {
+                ctx.lineTo(
+                    item.x + item.size * Math.cos(i * Math.PI * 2 / 5 - Math.PI / 2),
+                    item.y + item.size * Math.sin(i * Math.PI * 2 / 5 - Math.PI / 2)
+                );
+                ctx.lineTo(
+                    item.x + item.size / 2 * Math.cos(i * Math.PI * 2 / 5 - Math.PI / 2 + Math.PI / 5),
+                    item.y + item.size / 2 * Math.sin(i * Math.PI * 2 / 5 - Math.PI / 2 + Math.PI / 5)
+                );
+            }
+            ctx.closePath();
+            ctx.fill();
+        }
+
+        function drawHazard(item) {
+            const centerX = item.x;
+            const centerY = item.y;
+            const baseRadius = item.size;
+            const numPoints = 12; // Number of points for the jagged edge
+            const angleStep = (Math.PI * 2) / numPoints;
+
+            ctx.save();
+            ctx.fillStyle = '#444'; // Base dark gray color
+            ctx.strokeStyle = '#222';
+            ctx.lineWidth = 1.5;
+
+            ctx.beginPath();
+            
+            // Generate bumpy outline
+            for (let i = 0; i < numPoints; i++) {
+                const angle = i * angleStep;
+                // Add random variation to the radius (up to 20% deviation)
+                const radiusVariation = 1 + (Math.random() * 0.4 - 0.2); 
+                const radius = baseRadius * radiusVariation;
+
+                const x = centerX + radius * Math.cos(angle);
+                const y = centerY + radius * Math.sin(angle);
+
+                if (i === 0) {
+                    ctx.moveTo(x, y);
+                } else {
+                    ctx.lineTo(x, y);
+                }
+            }
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke(); // Draw the dark outline
+
+            // Add "craters" for a scary/bumpy look
+            const craterCount = Math.floor(item.size / 10) + 1; // More craters for bigger meteors
+            ctx.fillStyle = '#2a2a2a'; // Even darker gray for craters
+            for (let i = 0; i < craterCount; i++) {
+                // Place craters randomly within the meteor's base radius
+                const craterRadius = Math.random() * (baseRadius / 4) + 1;
+                const distFromCenter = Math.random() * (baseRadius - craterRadius);
+                const angle = Math.random() * Math.PI * 2;
+
+                const craterX = centerX + distFromCenter * Math.cos(angle);
+                const craterY = centerY + distFromCenter * Math.sin(angle);
+
+                ctx.beginPath();
+                ctx.arc(craterX, craterY, craterRadius, 0, Math.PI * 2);
+                ctx.fill();
+            }
+
+            // Add a simple highlight for definition
+            ctx.fillStyle = '#777';
+            ctx.beginPath();
+            // Position the highlight on the top left
+            ctx.arc(centerX - baseRadius / 3, centerY - baseRadius / 3, baseRadius * 0.2, 0, Math.PI * 2);
+            ctx.fill();
+            
+            ctx.restore();
+        }
+
+        function drawGalaxyItem(item) {
+            if (item.type === 'star') {
+                ctx.fillStyle = item.color;
+                ctx.fillRect(item.x, item.y, item.size, item.size);
+            } else if (item.type === 'planet') {
+                // Draw a simple planet circle
+                ctx.fillStyle = item.color;
+                ctx.beginPath();
+                ctx.arc(item.x, item.y, item.size, 0, Math.PI * 2);
+                ctx.fill();
+                // Add a ring effect
+                if (item.hasRing) {
+                    ctx.strokeStyle = '#AAA';
+                    ctx.lineWidth = 2;
+                    ctx.beginPath();
+                    ctx.ellipse(item.x, item.y, item.size + 5, 2, Math.PI / 4, 0, Math.PI * 2);
+                    ctx.stroke();
+                }
+            }
+        }
+
+        // --- Particle Functions (Confetti and Explosion) ---
+
+        function createConfetti(x, y) {
+            const particleCount = 20;
+            for (let i = 0; i < particleCount; i++) {
+                confettiParticles.push({
+                    x: x,
+                    y: y,
+                    size: Math.random() * 5 + 2,
+                    color: CONFETTI_COLORS[Math.floor(Math.random() * CONFETTI_COLORS.length)],
+                    vx: (Math.random() - 0.5) * 8, // Velocity X (random left/right burst)
+                    vy: Math.random() * -6 - 4,    // Velocity Y (strong upward burst)
+                    gravity: 0.2,
+                    life: 60 // life in frames (approx 1 second)
+                });
+            }
+        }
+        
+        function createExplosionParticles(x, y) {
+            const particleCount = 20;
+            for (let i = 0; i < particleCount; i++) {
+                explosionParticles.push({
+                    x: x,
+                    y: y,
+                    size: Math.random() * 4 + 1,
+                    color: EXPLOSION_COLORS[Math.floor(Math.random() * EXPLOSION_COLORS.length)],
+                    vx: (Math.random() - 0.5) * 10, // Stronger horizontal burst
+                    vy: (Math.random() - 0.5) * 10, // Stronger vertical burst
+                    gravity: 0.1,
+                    life: 45 // Shorter life for a quick flash effect
+                });
+            }
+        }
+
+        function updateParticles(array, maxLife) {
+            for (let i = array.length - 1; i >= 0; i--) {
+                const p = array[i];
+
+                // Apply physics
+                p.vy += p.gravity;
+                p.x += p.vx;
+                p.y += p.vy;
+                p.life--;
+
+                // Draw particle
+                ctx.save();
+                ctx.globalAlpha = p.life / maxLife; // Fade out effect
+                ctx.fillStyle = p.color;
+                ctx.beginPath();
+                ctx.fillRect(p.x, p.y, p.size, p.size);
+                ctx.restore();
+
+                // Remove dead particles
+                if (p.life <= 0) {
+                    array.splice(i, 1);
+                }
+            }
+        }
+        
+        function updateConfetti() {
+            updateParticles(confettiParticles, 60);
+        }
+
+        function updateExplosionParticles() {
+            updateParticles(explosionParticles, 45);
+        }
+
+        // --- Game Logic Functions ---
+
+        function initGalaxy() {
+            // Clear existing galaxy items before re-init
+            galaxy.length = 0;
+            
+            // Small background stars
+            for (let i = 0; i < 100; i++) {
+                galaxy.push({
+                    type: 'star',
+                    x: Math.random() * canvas.width,
+                    y: Math.random() * canvas.height,
+                    size: Math.random() * 2,
+                    speed: Math.random() * 0.5 + 0.1,
+                    color: 'white'
+                });
+            }
+            // Larger background planets
+            for (let i = 0; i < 5; i++) {
+                const colors = ['#0077B6', '#9B2226', '#FFB703', '#8A2BE2']; // Blue, Red, Yellow, Purple
+                galaxy.push({
+                    type: 'planet',
+                    x: Math.random() * canvas.width,
+                    y: Math.random() * canvas.height,
+                    size: Math.random() * 20 + 10,
+                    speed: Math.random() * 1 + 0.5,
+                    color: colors[Math.floor(Math.random() * colors.length)],
+                    hasRing: Math.random() > 0.6
+                });
+            }
+        }
+
+        function spawnObject() {
+            // Difficulty based on Level: Higher level means faster objects
+            const speedMultiplier = 1 + (currentLevel - 1) * 0.5; // +0.5 for L2, +1.0 for L3
+            
+            const isCollectible = Math.random() > 0.3; // 70% chance to be a hazard (meteor)
+            
+            const x = Math.random() * (canvas.width - 20) + 10;
+            const y = -20;
+            const baseSpeed = Math.random() * 2 + 1.5;
+            const speed = baseSpeed * speedMultiplier; // Apply level speed multiplier
+            const size = Math.random() * 10 + 10;
+
+            if (isCollectible) {
+                collectibles.push({ x, y, size, speed });
+            } else {
+                hazards.push({ x, y, size, speed });
+            }
+        }
+
+        function updateObjects(array, drawFunc, onCollision) {
+            for (let i = array.length - 1; i >= 0; i--) {
+                const item = array[i];
+                item.y += item.speed;
+                drawFunc(item);
+
+                // Collision detection (simple rectangle/circle approximation)
+                if (item.y + item.size > rocket.y && 
+                    item.y - item.size < rocket.y + rocket.height &&
+                    item.x + item.size > rocket.x && 
+                    item.x - item.size < rocket.x + rocket.width) {
+                    
+                    onCollision(item);
+                    array.splice(i, 1); // Remove object on collision
+                } else if (item.y > canvas.height + item.size) {
+                    // Remove object if it flies off the bottom
+                    array.splice(i, 1);
+                }
+            }
+        }
+
+        function updateGalaxy() {
+            // Increase background speed based on level
+            const galaxySpeedMultiplier = 1 + (currentLevel - 1) * 0.7; 
+            for (let i = 0; i < galaxy.length; i++) {
+                const item = galaxy[i];
+                item.y += item.speed * galaxySpeedMultiplier;
+                drawGalaxyItem(item);
+
+                if (item.y > canvas.height + item.size) {
+                    // Respawn items at the top
+                    item.y = -item.size;
+                    item.x = Math.random() * canvas.width;
+                }
+            }
+        }
+
+        function updateRocket() {
+            rocket.x += rocket.dx;
+            
+            // Boundary check
+            if (rocket.x < 0) {
+                rocket.x = 0;
+            }
+            if (rocket.x + rocket.width > canvas.width) {
+                rocket.x = canvas.width - rocket.width;
+            }
+        }
+
+        function updateScore(points) {
+            score += points;
+            scoreDisplay.textContent = `Score: ${score}`;
+            
+            // Flash the score display on change
+            scoreDisplay.style.color = points > 0 ? '#00ff88' : '#ff3333';
+            setTimeout(() => {
+                scoreDisplay.style.color = 'white';
+            }, 100);
+        }
+
+        // --- Main Game Loop ---
+        function gameLoop() {
+            if (!isGameRunning) {
+                // Keep the background moving even on the start screen
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+                updateGalaxy();
+                updateConfetti(); // Keep existing confetti moving until clear
+                updateExplosionParticles(); // Keep existing explosions moving until clear
+                return;
+            }
+
+            // 1. Clear the canvas
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            // 2. Update and draw the moving galaxy background
+            updateGalaxy();
+
+            // 3. Update the rocket position and draw it
+            updateRocket();
+            drawRocket();
+            
+            // 4. Handle hazards (flying objects)
+            updateObjects(hazards, drawHazard, (hazard) => {
+                updateScore(-10); // Lose 10 points
+                // Trigger explosion effect where the meteor was
+                createExplosionParticles(hazard.x, hazard.y); 
+            });
+
+            // 5. Handle collectibles (flying stars)
+            updateObjects(collectibles, drawCollectible, (star) => {
+                updateScore(10); // Gain 10 points
+                createConfetti(star.x, star.y); // Trigger confetti on star collection
+            });
+
+            // 6. Update and draw particles (confetti and explosions)
+            updateConfetti(); 
+            updateExplosionParticles();
+        }
+
+        // --- Game Control ---
+
+        function startGame() {
+            if (isGameRunning) return;
+
+            // Clear previous intervals if they exist
+            if (gameTimerInterval) clearInterval(gameTimerInterval);
+            if (spawnIntervalId) clearInterval(spawnIntervalId);
+
+            // Reset level state if restarting the whole game (currentLevel = 1 already handled in endGame)
+            if (overlayContent.querySelector('#nextLevelButton')?.textContent.includes('Restart')) {
+                 score = 0;
+            }
+            
+            // Reset state for new level
+            timeLeft = GAME_DURATION;
+            hazards.length = 0;
+            collectibles.length = 0;
+            initGalaxy(); // Re-initialize galaxy for fresh start
+            confettiParticles.length = 0; 
+            explosionParticles.length = 0; // Clear explosions
+            rocket.x = canvas.width / 2 - 20;
+
+            updateScore(0); 
+            timerDisplay.textContent = `Time: ${timeLeft}`;
+            levelDisplay.textContent = `Level: ${currentLevel}`;
+            overlay.classList.remove('visible');
+            isGameRunning = true;
+            
+            // Level-based spawn rate calculation
+            const baseSpawnRate = 800; // milliseconds for Level 1
+            const spawnRateReduction = (currentLevel - 1) * 150; // -0ms for L1, -150ms for L2, -300ms for L3
+            // Ensure spawn rate doesn't drop below 200ms
+            const currentSpawnRate = Math.max(200, baseSpawnRate - spawnRateReduction); 
+            
+            spawnIntervalId = setInterval(spawnObject, currentSpawnRate); 
+
+            // Set up the 30-second timer
+            gameTimerInterval = setInterval(() => {
+                timeLeft--;
+                timerDisplay.textContent = `Time: ${timeLeft}`;
+                
+                if (timeLeft <= 0) {
+                    clearInterval(spawnIntervalId);
+                    endGame();
+                }
+            }, 1000);
+        }
+
+        function endGame() {
+            isGameRunning = false;
+            clearInterval(gameTimerInterval);
+
+            let overlayTitle;
+            let buttonText;
+
+            if (currentLevel < MAX_LEVELS) {
+                // Prepare for next level
+                currentLevel++;
+                overlayTitle = "LEVEL COMPLETE";
+                buttonText = `Proceed to Level ${currentLevel}`;
+            } else {
+                // Game Completed!
+                overlayTitle = "YOU COMPLETED THE GAME!";
+                buttonText = "Restart from Level 1";
+                currentLevel = 1; // Reset for next play-through
+            }
+
+            // Show the score screen
+            overlayContent.innerHTML = `
+                <h2 class="text-4xl font-extrabold mb-4 text-[#00ffff]">${overlayTitle}</h2>
+                <p class="text-3xl mb-4">Final Score: <span class="${score > 0 ? 'text-[#00ff88]' : 'text-red-500'} font-black">${score}</span></p>
+                <button id="nextLevelButton">${buttonText}</button>
+            `;
+            overlay.classList.add('visible');
+
+            // Attach start game listener to the new button
+            document.getElementById('nextLevelButton').addEventListener('click', startGame);
+        }
+
+        // --- Event Listeners ---
+
+        // Start Button on the initial screen
+        startButton.addEventListener('click', startGame);
+
+        // Keyboard input for rocket movement
+        document.addEventListener('keydown', (e) => {
+            if (!isGameRunning) return;
+            if (e.key === 'ArrowLeft' || e.key === 'a') {
+                rocket.dx = -rocket.speed;
+            } else if (e.key === 'ArrowRight' || e.key === 'd') {
+                rocket.dx = rocket.speed;
+            }
+        });
+
+        document.addEventListener('keyup', (e) => {
+            if (!isGameRunning) return;
+            if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'ArrowRight' || e.key === 'd') {
+                rocket.dx = 0; // Stop movement when key is released
+            }
+        });
+
+        // Initialize the galaxy and start the constant rendering loop
+        initGalaxy();
+        gameLoopInterval = setInterval(gameLoop, 1000 / 60); // 60 FPS loop running constantly
+        levelDisplay.textContent = `Level: ${currentLevel}`; // Set initial level display
+
+    </script>
+</body>
+</html>
